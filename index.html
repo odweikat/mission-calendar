@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mission Calendar</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #23263a;
+      --border: #2e3150;
+      --accent: #6c63ff;
+      --accent-hover: #857dff;
+      --text: #e8e9f3;
+      --text-muted: #7b7f9e;
+      --danger: #ff5c6c;
+      --success: #43e97b;
+      --label-bg: #6c63ff22;
+      --label-border: #6c63ff88;
+      --label-text: #a89fff;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    /* ── Header ── */
+    .header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #6c63ff, #a89fff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .header p {
+      color: var(--text-muted);
+      margin-top: 6px;
+      font-size: 0.9rem;
+    }
+
+    /* ── Calendar nav ── */
+    .cal-nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .cal-nav button {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cal-nav button:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .cal-nav h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      min-width: 200px;
+      text-align: center;
+    }
+
+    /* ── Calendar grid ── */
+    .calendar {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+    }
+    .cal-weekdays span {
+      text-align: center;
+      padding: 12px 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+    .cal-weekdays span:first-child,
+    .cal-weekdays span:last-child { color: var(--danger); }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+    }
+    .cal-cell {
+      min-height: 130px;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: background 0.15s;
+    }
+    .cal-cell:nth-child(7n) { border-right: none; }
+    .cal-cell.empty { background: var(--bg); opacity: 0.4; }
+    .cal-cell.today .day-num {
+      background: var(--accent);
+      color: #fff;
+    }
+    .cal-cell:not(.empty):hover { background: var(--surface2); }
+
+    .day-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+      flex-shrink: 0;
+    }
+
+    .mission-labels {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+      overflow: hidden;
+    }
+    .mission-label {
+      background: var(--label-bg);
+      border: 1px solid var(--label-border);
+      color: var(--label-text);
+      border-radius: 4px;
+      padding: 3px 7px;
+      font-size: 0.72rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .mission-label:hover {
+      background: #6c63ff44;
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .add-mission-btn {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 3px 2px;
+      border-radius: 4px;
+      transition: color 0.15s;
+      width: fit-content;
+    }
+    .add-mission-btn:hover { color: var(--accent); }
+    .add-mission-btn svg { flex-shrink: 0; }
+
+    /* ── Modal overlay ── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 440px;
+      padding: 28px 28px 24px;
+      transform: translateY(16px) scale(0.97);
+      transition: transform 0.2s;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+    }
+    .modal-overlay.active .modal {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    .modal-header h3 {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+    .modal-date-badge {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1.3rem;
+      line-height: 1;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      transition: color 0.15s, background 0.15s;
+    }
+    .close-btn:hover { color: var(--text); background: var(--surface2); }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    .form-group label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .form-group input,
+    .form-group textarea {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      width: 100%;
+      resize: none;
+    }
+    .form-group input:focus,
+    .form-group textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.18);
+    }
+    .form-group textarea { min-height: 100px; line-height: 1.5; }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 24px;
+    }
+    .btn {
+      padding: 9px 22px;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-cancel {
+      background: var(--surface2);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+    .btn-cancel:hover { color: var(--text); background: var(--border); }
+    .btn-save {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-save:hover { background: var(--accent-hover); }
+    .btn-delete {
+      background: none;
+      color: var(--danger);
+      border: 1px solid var(--danger);
+      margin-right: auto;
+    }
+    .btn-delete:hover { background: rgba(255,92,108,0.12); }
+
+    .error-msg {
+      font-size: 0.78rem;
+      color: var(--danger);
+      margin-top: 4px;
+      display: none;
+    }
+    .error-msg.visible { display: block; }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      .cal-cell { min-height: 90px; padding: 5px; }
+      .day-num { width: 22px; height: 22px; font-size: 0.72rem; }
+      .add-mission-btn span { display: none; }
+      .mission-label { font-size: 0.65rem; padding: 2px 5px; }
+      .modal { padding: 20px 16px 18px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Mission Calendar</h1>
+  <p>Plan your missions, day by day.</p>
+</div>
+
+<div class="cal-nav">
+  <button id="prevBtn" title="Previous month">&#8249;</button>
+  <h2 id="calTitle"></h2>
+  <button id="nextBtn" title="Next month">&#8250;</button>
+</div>
+
+<div class="calendar">
+  <div class="cal-weekdays">
+    <span>Sun</span><span>Mon</span><span>Tue</span>
+    <span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+  </div>
+  <div class="cal-grid" id="calGrid"></div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-header">
+      <h3 id="modalTitle">New Mission</h3>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="modal-date-badge" id="modalDateBadge"></span>
+        <button class="close-btn" id="closeBtn" aria-label="Close">&times;</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="missionTitle">Title</label>
+      <input type="text" id="missionTitle" placeholder="Enter mission title…" maxlength="80" />
+      <span class="error-msg" id="titleError">Title is required.</span>
+    </div>
+
+    <div class="form-group">
+      <label for="missionDesc">Description</label>
+      <textarea id="missionDesc" placeholder="Describe the mission…" maxlength="500"></textarea>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-delete" id="deleteBtn" style="display:none;">Delete</button>
+      <button class="btn btn-cancel" id="cancelBtn">Cancel</button>
+      <button class="btn btn-save" id="saveBtn">Save Mission</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  const STORAGE_KEY = 'mission_calendar_v1';
+
+  let state = {
+    year: new Date().getFullYear(),
+    month: new Date().getMonth(), // 0-indexed
+    missions: loadMissions(),     // { "YYYY-MM-DD": [{id, title, desc}, …] }
+    modal: {
+      open: false,
+      dateKey: null,
+      missionId: null,  // null = new
+    }
+  };
+
+  function loadMissions() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+    catch { return {}; }
+  }
+
+  function saveMissions() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.missions));
+  }
+
+  function dateKey(year, month, day) {
+    return `${year}-${String(month + 1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+  }
+
+  function uid() {
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+
+  // ── Calendar render ────────────────────────────────────────────────────────
+  const MONTHS = ['January','February','March','April','May','June',
+                  'July','August','September','October','November','December'];
+
+  function renderCalendar() {
+    const { year, month } = state;
+    document.getElementById('calTitle').textContent = `${MONTHS[month]} ${year}`;
+
+    const grid = document.getElementById('calGrid');
+    grid.innerHTML = '';
+
+    const firstDay = new Date(year, month, 1).getDay(); // 0=Sun
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = new Date();
+    const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month;
+
+    // empty leading cells
+    for (let i = 0; i < firstDay; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'cal-cell empty';
+      grid.appendChild(cell);
+    }
+
+    // day cells
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dk = dateKey(year, month, day);
+      const isToday = isCurrentMonth && today.getDate() === day;
+
+      const cell = document.createElement('div');
+      cell.className = 'cal-cell' + (isToday ? ' today' : '');
+
+      // day number
+      const num = document.createElement('div');
+      num.className = 'day-num';
+      num.textContent = day;
+      cell.appendChild(num);
+
+      // mission labels container
+      const labelsWrap = document.createElement('div');
+      labelsWrap.className = 'mission-labels';
+      const missions = state.missions[dk] || [];
+      missions.forEach(m => {
+        const lbl = document.createElement('button');
+        lbl.className = 'mission-label';
+        lbl.textContent = m.title;
+        lbl.title = m.title;
+        lbl.addEventListener('click', () => openModal(dk, m.id));
+        labelsWrap.appendChild(lbl);
+      });
+      cell.appendChild(labelsWrap);
+
+      // add button
+      const addBtn = document.createElement('button');
+      addBtn.className = 'add-mission-btn';
+      addBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>New Mission</span>`;
+      addBtn.addEventListener('click', () => openModal(dk, null));
+      cell.appendChild(addBtn);
+
+      grid.appendChild(cell);
+    }
+  }
+
+  // ── Modal logic ────────────────────────────────────────────────────────────
+  const overlay    = document.getElementById('modalOverlay');
+  const titleInput = document.getElementById('missionTitle');
+  const descInput  = document.getElementById('missionDesc');
+  const titleError = document.getElementById('titleError');
+  const modalTitle = document.getElementById('modalTitle');
+  const dateBadge  = document.getElementById('modalDateBadge');
+  const deleteBtn  = document.getElementById('deleteBtn');
+
+  function openModal(dk, missionId) {
+    state.modal = { open: true, dateKey: dk, missionId };
+    titleError.classList.remove('visible');
+
+    // Format date badge: "Mon, Apr 18"
+    const [y, m, d] = dk.split('-').map(Number);
+    const dateObj = new Date(y, m - 1, d);
+    dateBadge.textContent = dateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+
+    if (missionId) {
+      const mission = (state.missions[dk] || []).find(m => m.id === missionId);
+      modalTitle.textContent = 'Edit Mission';
+      titleInput.value = mission?.title || '';
+      descInput.value  = mission?.desc  || '';
+      deleteBtn.style.display = 'block';
+    } else {
+      modalTitle.textContent = 'New Mission';
+      titleInput.value = '';
+      descInput.value  = '';
+      deleteBtn.style.display = 'none';
+    }
+
+    overlay.classList.add('active');
+    setTimeout(() => titleInput.focus(), 50);
+  }
+
+  function closeModal() {
+    overlay.classList.remove('active');
+    state.modal = { open: false, dateKey: null, missionId: null };
+  }
+
+  function saveMission() {
+    const title = titleInput.value.trim();
+    if (!title) {
+      titleError.classList.add('visible');
+      titleInput.focus();
+      return;
+    }
+    titleError.classList.remove('visible');
+
+    const { dateKey: dk, missionId } = state.modal;
+    if (!state.missions[dk]) state.missions[dk] = [];
+
+    if (missionId) {
+      const idx = state.missions[dk].findIndex(m => m.id === missionId);
+      if (idx !== -1) {
+        state.missions[dk][idx].title = title;
+        state.missions[dk][idx].desc  = descInput.value.trim();
+      }
+    } else {
+      state.missions[dk].push({ id: uid(), title, desc: descInput.value.trim() });
+    }
+
+    saveMissions();
+    closeModal();
+    renderCalendar();
+  }
+
+  function deleteMission() {
+    const { dateKey: dk, missionId } = state.modal;
+    if (!missionId || !state.missions[dk]) return;
+    state.missions[dk] = state.missions[dk].filter(m => m.id !== missionId);
+    if (state.missions[dk].length === 0) delete state.missions[dk];
+    saveMissions();
+    closeModal();
+    renderCalendar();
+  }
+
+  // ── Events ────────────────────────────────────────────────────────────────
+  document.getElementById('prevBtn').addEventListener('click', () => {
+    if (state.month === 0) { state.month = 11; state.year--; }
+    else state.month--;
+    renderCalendar();
+  });
+
+  document.getElementById('nextBtn').addEventListener('click', () => {
+    if (state.month === 11) { state.month = 0; state.year++; }
+    else state.month++;
+    renderCalendar();
+  });
+
+  document.getElementById('closeBtn').addEventListener('click', closeModal);
+  document.getElementById('cancelBtn').addEventListener('click', closeModal);
+  document.getElementById('saveBtn').addEventListener('click', saveMission);
+  document.getElementById('deleteBtn').addEventListener('click', deleteMission);
+
+  // close on overlay click
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+
+  // Enter to save (Shift+Enter allowed in textarea)
+  document.addEventListener('keydown', e => {
+    if (!state.modal.open) return;
+    if (e.key === 'Escape') closeModal();
+    if (e.key === 'Enter' && e.target === titleInput) { e.preventDefault(); saveMission(); }
+  });
+
+  // clear title error on typing
+  titleInput.addEventListener('input', () => titleError.classList.remove('visible'));
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  renderCalendar();
+</script>
+</body>
+</html>
